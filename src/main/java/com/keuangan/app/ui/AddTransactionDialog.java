@@ -1,5 +1,6 @@
 package com.keuangan.app.ui;
 
+import com.keuangan.app.model.Transaction;
 import com.keuangan.app.model.TransactionType;
 import com.keuangan.app.service.TransactionService;
 
@@ -12,6 +13,7 @@ import java.time.format.DateTimeParseException;
 
 public class AddTransactionDialog extends JDialog {
     private final TransactionService service;
+    private final int editingId;
     private boolean saved = false;
 
     private final JComboBox<TransactionType> typeCombo = new JComboBox<>(TransactionType.values());
@@ -23,8 +25,29 @@ public class AddTransactionDialog extends JDialog {
     private final JTextField noteField = new JTextField(20);
 
     public AddTransactionDialog(Frame owner, TransactionService service) {
-        super(owner, "Tambah Transaksi Baru", true);
+        this(owner, service, 0);
+    }
+
+    public AddTransactionDialog(Frame owner, TransactionService service, int transactionId) {
+        super(owner, transactionId > 0 ? "Edit Transaksi" : "Tambah Transaksi Baru", true);
         this.service = service;
+        this.editingId = transactionId;
+
+        if (editingId > 0) {
+            Transaction existing = service.getAllTransactions().stream()
+                    .filter(t -> t.getId() == editingId)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Transaksi dengan ID " + editingId + " tidak ditemukan."));
+
+            typeCombo.setSelectedItem(existing.getType());
+            categoryCombo.setSelectedItem(existing.getCategory());
+            categoryCombo.getEditor().setItem(existing.getCategory());
+            dateField.setText(existing.getDate().toString());
+            amountField.setText(existing.getAmount().toPlainString());
+            noteField.setText(existing.getNote() == null ? "" : existing.getNote());
+        }
+
         initUi();
     }
 
@@ -91,7 +114,11 @@ public class AddTransactionDialog extends JDialog {
             BigDecimal amount = new BigDecimal(rawAmount);
             String note = noteField.getText();
 
-            service.addTransaction(date, type, category, amount, note);
+            if (editingId > 0) {
+                service.updateTransaction(new Transaction(editingId, date, type, category, amount, note));
+            } else {
+                service.addTransaction(date, type, category, amount, note);
+            }
             saved = true;
             dispose();
         } catch (DateTimeParseException ex) {

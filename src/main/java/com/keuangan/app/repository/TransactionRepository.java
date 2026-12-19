@@ -31,6 +31,22 @@ public class TransactionRepository {
         }
     }
 
+    public void update(Transaction trx) {
+        String sql = "UPDATE transactions SET trx_date = ?, trx_type = ?, category = ?, amount = ?, note = ? WHERE id = ?";
+        try (Connection conn = dbManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, trx.getDate().toString());
+            pstmt.setString(2, trx.getType().name());
+            pstmt.setString(3, trx.getCategory());
+            pstmt.setString(4, trx.getAmount().toPlainString());
+            pstmt.setString(5, trx.getNote() == null ? "" : trx.getNote());
+            pstmt.setInt(6, trx.getId());
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Gagal memperbarui transaksi: " + e.getMessage(), e);
+        }
+    }
+
     public List<Transaction> findAll() {
         String sql = "SELECT id, trx_date, trx_type, category, amount, note FROM transactions ORDER BY trx_date DESC, id DESC";
         List<Transaction> list = new ArrayList<>();

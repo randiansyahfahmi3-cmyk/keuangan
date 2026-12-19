@@ -9,6 +9,8 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -24,6 +26,8 @@ public class MainFrame extends JFrame {
     private final JLabel incomeValueLabel = new JLabel("Rp 0");
     private final JLabel expenseValueLabel = new JLabel("Rp 0");
     private final JLabel balanceValueLabel = new JLabel("Rp 0");
+
+    private final JButton editButton = new JButton("Edit");
 
     private final JComboBox<String> filterTypeCombo = new JComboBox<>(new String[]{"Semua", "Pemasukan", "Pengeluaran"});
     private final JTextField searchField = new JTextField(18);
@@ -140,6 +144,22 @@ public class MainFrame extends JFrame {
         DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer();
         rightRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
         table.getColumnModel().getColumn(4).setCellRenderer(rightRenderer);
+
+        editButton.setEnabled(false);
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                editButton.setEnabled(table.getSelectedRowCount() == 1);
+            }
+        });
+
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    onEditTransaction();
+                }
+            }
+        });
     }
 
     private JPanel createActionPanel() {
@@ -159,6 +179,7 @@ public class MainFrame extends JFrame {
         addButton.addActionListener(e -> onAddTransaction());
 
         rightActions.add(deleteButton);
+        rightActions.add(editButton);
         rightActions.add(addButton);
 
         panel.add(leftActions, BorderLayout.WEST);
@@ -170,7 +191,34 @@ public class MainFrame extends JFrame {
         AddTransactionDialog dialog = new AddTransactionDialog(this, service);
         dialog.setVisible(true);
         if (dialog.isSaved()) {
-            refreshData();
+            refreshOnEdt();
+        }
+    }
+
+    private void onEditTransaction() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Pilih satu transaksi pada tabel terlebih dahulu.",
+                    "Informasi", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        Transaction trx = tableModel.getTransactionAt(selectedRow);
+        if (trx == null) {
+            return;
+        }
+
+        try {
+            AddTransactionDialog dialog = new AddTransactionDialog(this, service, trx.getId());
+            dialog.setVisible(true);
+            if (dialog.isSaved()) {
+                refreshOnEdt();
+            }
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this,
+                    ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -190,7 +238,7 @@ public class MainFrame extends JFrame {
 
         if (confirm == JOptionPane.YES_OPTION) {
             service.deleteTransaction(trx.getId());
-            refreshData();
+            refreshOnEdt();
         }
     }
 
@@ -215,6 +263,10 @@ public class MainFrame extends JFrame {
                         "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
+    }
+
+    private void refreshOnEdt() {
+        SwingUtilities.invokeLater(this::refreshData);
     }
 
     private void refreshData() {

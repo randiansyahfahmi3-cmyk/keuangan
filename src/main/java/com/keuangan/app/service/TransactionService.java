@@ -46,6 +46,44 @@ public class TransactionService {
         repository.save(trx);
     }
 
+    public void updateTransaction(Transaction trx) {
+        if (trx == null) {
+            throw new IllegalArgumentException("Transaksi tidak boleh kosong.");
+        }
+        if (trx.getId() <= 0) {
+            throw new IllegalArgumentException("ID transaksi tidak valid.");
+        }
+
+        LocalDate date = trx.getDate();
+        TransactionType type = trx.getType();
+        String category = trx.getCategory();
+        BigDecimal amount = trx.getAmount();
+        String note = trx.getNote();
+
+        if (date == null) {
+            throw new IllegalArgumentException("Tanggal transaksi tidak boleh kosong.");
+        }
+        if (type == null) {
+            throw new IllegalArgumentException("Tipe transaksi wajib dipilih.");
+        }
+        if (category == null || category.trim().isEmpty()) {
+            throw new IllegalArgumentException("Kategori tidak boleh kosong.");
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Nominal harus lebih besar dari 0.");
+        }
+
+        Transaction updated = new Transaction(
+                trx.getId(),
+                date,
+                type,
+                category.trim(),
+                amount,
+                note == null ? "" : note.trim()
+        );
+        repository.update(updated);
+    }
+
     public void deleteTransaction(int id) {
         if (id <= 0) {
             throw new IllegalArgumentException("ID transaksi tidak valid.");

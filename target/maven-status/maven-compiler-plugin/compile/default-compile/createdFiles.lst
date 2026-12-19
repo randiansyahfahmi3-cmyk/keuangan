@@ -4,6 +4,7 @@ com\keuangan\app\Main.class
 com\keuangan\app\ui\MainFrame.class
 com\keuangan\app\ui\AddTransactionDialog.class
 com\keuangan\app\model\Transaction.class
+com\keuangan\app\ui\MainFrame$1.class
 com\keuangan\app\model\FinancialSummary.class
 com\keuangan\app\repository\DatabaseManager.class
 com\keuangan\app\ui\TransactionTableModel.class
