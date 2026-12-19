@@ -148,7 +148,8 @@ public class MainFrame extends JFrame {
         editButton.setEnabled(false);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                editButton.setEnabled(table.getSelectedRowCount() == 1);
+                editButton.setEnabled(table.getSelectedRowCount() == 1
+                        && table.getSelectedRow() != -1);
             }
         });
 
@@ -156,7 +157,7 @@ public class MainFrame extends JFrame {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    onEditTransaction();
+                    openEditSelectedTransaction();
                 }
             }
         });
@@ -176,6 +177,7 @@ public class MainFrame extends JFrame {
         addButton.putClientProperty("JButton.buttonType", "default");
 
         deleteButton.addActionListener(e -> onDeleteSelected());
+        editButton.addActionListener(e -> openEditSelectedTransaction());
         addButton.addActionListener(e -> onAddTransaction());
 
         rightActions.add(deleteButton);
@@ -195,16 +197,18 @@ public class MainFrame extends JFrame {
         }
     }
 
-    private void onEditTransaction() {
-        int selectedRow = table.getSelectedRow();
-        if (selectedRow < 0) {
+    private void openEditSelectedTransaction() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow == -1 || table.getSelectedRowCount() != 1) {
             JOptionPane.showMessageDialog(this,
                     "Pilih satu transaksi pada tabel terlebih dahulu.",
                     "Informasi", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
 
-        Transaction trx = tableModel.getTransactionAt(selectedRow);
+        // Konversi ke indeks model agar tetap benar jika sorter/filter JTable aktif.
+        int modelRow = table.convertRowIndexToModel(viewRow);
+        Transaction trx = tableModel.getTransactionAt(modelRow);
         if (trx == null) {
             return;
         }
