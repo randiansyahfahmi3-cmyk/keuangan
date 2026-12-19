@@ -1,0 +1,10 @@
+D:\keuangan\src\main\java\com\keuangan\app\Main.java
+D:\keuangan\src\main\java\com\keuangan\app\model\FinancialSummary.java
+D:\keuangan\src\main\java\com\keuangan\app\model\Transaction.java
+D:\keuangan\src\main\java\com\keuangan\app\model\TransactionType.java
+D:\keuangan\src\main\java\com\keuangan\app\repository\DatabaseManager.java
+D:\keuangan\src\main\java\com\keuangan\app\repository\TransactionRepository.java
+D:\keuangan\src\main\java\com\keuangan\app\service\TransactionService.java
+D:\keuangan\src\main\java\com\keuangan\app\ui\AddTransactionDialog.java
+D:\keuangan\src\main\java\com\keuangan\app\ui\MainFrame.java
+D:\keuangan\src\main\java\com\keuangan\app\ui\TransactionTableModel.java

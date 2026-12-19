@@ -1,0 +1,10 @@
+com\keuangan\app\repository\TransactionRepository.class
+com\keuangan\app\service\TransactionService.class
+com\keuangan\app\Main.class
+com\keuangan\app\ui\MainFrame.class
+com\keuangan\app\ui\AddTransactionDialog.class
+com\keuangan\app\model\Transaction.class
+com\keuangan\app\model\FinancialSummary.class
+com\keuangan\app\repository\DatabaseManager.class
+com\keuangan\app\ui\TransactionTableModel.class
+com\keuangan\app\model\TransactionType.class
