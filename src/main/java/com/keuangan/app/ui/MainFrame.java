@@ -12,6 +12,7 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -28,10 +29,15 @@ public class MainFrame extends JFrame {
     private final JLabel balanceValueLabel = new JLabel("Rp 0");
 
     private final JButton editButton = new JButton("Edit");
+    private final JButton viewReceiptButton = new JButton("Lihat Bukti");
 
     private final JComboBox<String> filterTypeCombo = new JComboBox<>(new String[]{"Semua", "Pemasukan", "Pengeluaran"});
-    private final JTextField searchField = new JTextField(18);
+    private final JComboBox<String> filterMonthCombo = new JComboBox<>();
+    private final JComboBox<String> filterWalletCombo = new JComboBox<>();
+    private final JTextField searchField = new JTextField(16);
     private final DecimalFormat currencyFormat;
+
+    private boolean suppressFilterEvents = false;
 
     public MainFrame(TransactionService service) {
         super("Catatan Keuangan Pribadi");
@@ -48,23 +54,20 @@ public class MainFrame extends JFrame {
 
     private void initUi() {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(950, 620);
-        setMinimumSize(new Dimension(780, 480));
+        setSize(1120, 680);
+        setMinimumSize(new Dimension(980, 560));
         setLocationRelativeTo(null);
 
         JPanel root = new JPanel(new BorderLayout(12, 12));
         root.setBorder(new EmptyBorder(14, 14, 14, 14));
 
-        // 1. Bagian Atas: Kartu Ringkasan + Bar Filter
         JPanel topContainer = new JPanel(new BorderLayout(10, 10));
         topContainer.add(createSummaryPanel(), BorderLayout.NORTH);
         topContainer.add(createFilterPanel(), BorderLayout.SOUTH);
 
-        // 2. Bagian Tengah: Tabel Riwayat Transaksi
         configureTable();
         JScrollPane scrollPane = new JScrollPane(table);
 
-        // 3. Bagian Bawah: Tombol Aksi
         JPanel bottomPanel = createActionPanel();
 
         root.add(topContainer, BorderLayout.NORTH);
@@ -103,23 +106,57 @@ public class MainFrame extends JFrame {
     }
 
     private JPanel createFilterPanel() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        panel.add(new JLabel("Filter Tipe:"));
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+
+        panel.add(new JLabel("Bulan:"));
+        panel.add(filterMonthCombo);
+
+        panel.add(new JLabel("Kantong:"));
+        panel.add(filterWalletCombo);
+
+        panel.add(new JLabel("Tipe:"));
         panel.add(filterTypeCombo);
-        panel.add(Box.createHorizontalStrut(10));
-        panel.add(new JLabel("Cari Kategori/Catatan:"));
+
+        panel.add(new JLabel("Cari:"));
         panel.add(searchField);
 
         JButton applyFilterBtn = new JButton("Terapkan");
         JButton resetFilterBtn = new JButton("Reset");
 
-        applyFilterBtn.addActionListener(e -> refreshTableOnly());
-        searchField.addActionListener(e -> refreshTableOnly());
-        filterTypeCombo.addActionListener(e -> refreshTableOnly());
+        applyFilterBtn.addActionListener(e -> applyFiltersAndRefresh());
+        searchField.addActionListener(e -> applyFiltersAndRefresh());
+
+        filterMonthCombo.addActionListener(e -> {
+            if (!suppressFilterEvents) {
+                applyFiltersAndRefresh();
+            }
+        });
+        filterWalletCombo.addActionListener(e -> {
+            if (!suppressFilterEvents) {
+                applyFiltersAndRefresh();
+            }
+        });
+        filterTypeCombo.addActionListener(e -> {
+            if (!suppressFilterEvents) {
+                applyFiltersAndRefresh();
+            }
+        });
+
         resetFilterBtn.addActionListener(e -> {
-            filterTypeCombo.setSelectedIndex(0);
-            searchField.setText("");
-            refreshTableOnly();
+            suppressFilterEvents = true;
+            try {
+                if (filterMonthCombo.getItemCount() > 0) {
+                    filterMonthCombo.setSelectedIndex(0);
+                }
+                if (filterWalletCombo.getItemCount() > 0) {
+                    filterWalletCombo.setSelectedIndex(0);
+                }
+                filterTypeCombo.setSelectedIndex(0);
+                searchField.setText("");
+            } finally {
+                suppressFilterEvents = false;
+            }
+            applyFiltersAndRefresh();
         });
 
         panel.add(applyFilterBtn);
@@ -132,24 +169,31 @@ public class MainFrame extends JFrame {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
 
-        // Sembunyikan lebar ID agar ringkas
         table.getColumnModel().getColumn(0).setPreferredWidth(45);
         table.getColumnModel().getColumn(0).setMaxWidth(60);
-        table.getColumnModel().getColumn(1).setPreferredWidth(100);
-        table.getColumnModel().getColumn(2).setPreferredWidth(110);
-        table.getColumnModel().getColumn(3).setPreferredWidth(140);
-        table.getColumnModel().getColumn(4).setPreferredWidth(140);
-        table.getColumnModel().getColumn(5).setPreferredWidth(320);
+        table.getColumnModel().getColumn(1).setPreferredWidth(100); // Tanggal
+        table.getColumnModel().getColumn(2).setPreferredWidth(100); // Tipe
+        table.getColumnModel().getColumn(3).setPreferredWidth(130); // Kategori
+        table.getColumnModel().getColumn(4).setPreferredWidth(130); // Nominal
+        table.getColumnModel().getColumn(5).setPreferredWidth(110); // Kantong
+        table.getColumnModel().getColumn(6).setPreferredWidth(260); // Catatan
+        table.getColumnModel().getColumn(7).setPreferredWidth(70);  // Bukti
 
         DefaultTableCellRenderer rightRenderer = new DefaultTableCellRenderer();
         rightRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
         table.getColumnModel().getColumn(4).setCellRenderer(rightRenderer);
 
+        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
+        centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        table.getColumnModel().getColumn(7).setCellRenderer(centerRenderer);
+
         editButton.setEnabled(false);
+        viewReceiptButton.setEnabled(false);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                editButton.setEnabled(table.getSelectedRowCount() == 1
-                        && table.getSelectedRow() != -1);
+                boolean hasSingleSelection = table.getSelectedRowCount() == 1 && table.getSelectedRow() != -1;
+                editButton.setEnabled(hasSingleSelection);
+                viewReceiptButton.setEnabled(hasSingleSelection);
             }
         });
 
@@ -178,10 +222,12 @@ public class MainFrame extends JFrame {
 
         deleteButton.addActionListener(e -> onDeleteSelected());
         editButton.addActionListener(e -> openEditSelectedTransaction());
+        viewReceiptButton.addActionListener(e -> onViewReceipt());
         addButton.addActionListener(e -> onAddTransaction());
 
         rightActions.add(deleteButton);
         rightActions.add(editButton);
+        rightActions.add(viewReceiptButton);
         rightActions.add(addButton);
 
         panel.add(leftActions, BorderLayout.WEST);
@@ -198,17 +244,7 @@ public class MainFrame extends JFrame {
     }
 
     private void openEditSelectedTransaction() {
-        int viewRow = table.getSelectedRow();
-        if (viewRow == -1 || table.getSelectedRowCount() != 1) {
-            JOptionPane.showMessageDialog(this,
-                    "Pilih satu transaksi pada tabel terlebih dahulu.",
-                    "Informasi", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-
-        // Konversi ke indeks model agar tetap benar jika sorter/filter JTable aktif.
-        int modelRow = table.convertRowIndexToModel(viewRow);
-        Transaction trx = tableModel.getTransactionAt(modelRow);
+        Transaction trx = getSelectedTransactionOrWarn();
         if (trx == null) {
             return;
         }
@@ -227,15 +263,11 @@ public class MainFrame extends JFrame {
     }
 
     private void onDeleteSelected() {
-        int selectedRow = table.getSelectedRow();
-        if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(this,
-                    "Pilih satu transaksi pada tabel terlebih dahulu.",
-                    "Informasi", JOptionPane.INFORMATION_MESSAGE);
+        Transaction trx = getSelectedTransactionOrWarn();
+        if (trx == null) {
             return;
         }
 
-        Transaction trx = tableModel.getTransactionAt(selectedRow);
         int confirm = JOptionPane.showConfirmDialog(this,
                 "Hapus transaksi '" + trx.getCategory() + "' sebesar " + currencyFormat.format(trx.getAmount()) + "?",
                 "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION);
@@ -246,6 +278,70 @@ public class MainFrame extends JFrame {
         }
     }
 
+    private void onViewReceipt() {
+        Transaction trx = getSelectedTransactionOrWarn();
+        if (trx == null) {
+            return;
+        }
+
+        String receiptPath = trx.getReceiptPath();
+        if (receiptPath == null || receiptPath.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Transaksi ini belum memiliki bukti gambar.",
+                    "Bukti Tidak Ada", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        File file = new File(receiptPath);
+        if (!file.isFile()) {
+            JOptionPane.showMessageDialog(this,
+                    "File bukti tidak ditemukan:\n" + file.getPath() +
+                            "\n\nPastikan file masih ada di folder receipts/.",
+                    "Bukti Tidak Ditemukan", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            if (!Desktop.isDesktopSupported()) {
+                JOptionPane.showMessageDialog(this,
+                        "Fitur buka file tidak didukung pada sistem ini.\nLokasi file: " + file.getAbsolutePath(),
+                        "Tidak Didukung", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Desktop desktop = Desktop.getDesktop();
+            if (!desktop.isSupported(Desktop.Action.OPEN)) {
+                JOptionPane.showMessageDialog(this,
+                        "Aksi buka file tidak didukung pada sistem ini.\nLokasi file: " + file.getAbsolutePath(),
+                        "Tidak Didukung", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            desktop.open(file);
+        } catch (IOException | UnsupportedOperationException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Gagal membuka bukti gambar: " + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private Transaction getSelectedTransactionOrWarn() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow == -1 || table.getSelectedRowCount() != 1) {
+            JOptionPane.showMessageDialog(this,
+                    "Pilih satu transaksi pada tabel terlebih dahulu.",
+                    "Informasi", JOptionPane.INFORMATION_MESSAGE);
+            return null;
+        }
+
+        int modelRow = table.convertRowIndexToModel(viewRow);
+        Transaction trx = tableModel.getTransactionAt(modelRow);
+        if (trx == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Data transaksi tidak ditemukan. Silakan muat ulang.",
+                    "Informasi", JOptionPane.INFORMATION_MESSAGE);
+        }
+        return trx;
+    }
+
     private void onExportCsv() {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Simpan Laporan CSV");
@@ -253,7 +349,7 @@ public class MainFrame extends JFrame {
 
         if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             File file = chooser.getSelectedFile();
-            if (!file.getName().toLowerCase().endsWith(".csv")) {
+            if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".csv")) {
                 file = new File(file.getAbsolutePath() + ".csv");
             }
             try {
@@ -270,25 +366,83 @@ public class MainFrame extends JFrame {
     }
 
     private void refreshOnEdt() {
-        SwingUtilities.invokeLater(this::refreshData);
+        if (SwingUtilities.isEventDispatchThread()) {
+            refreshData();
+        } else {
+            SwingUtilities.invokeLater(this::refreshData);
+        }
     }
 
     private void refreshData() {
-        FinancialSummary summary = service.getSummary();
-        incomeValueLabel.setText(formatRupiah(summary.totalIncome()));
-        expenseValueLabel.setText(formatRupiah(summary.totalExpense()));
-        balanceValueLabel.setText(formatRupiah(summary.balance()));
-        refreshTableOnly();
+        reloadFilterOptions();
+        applyFiltersAndRefresh();
     }
 
-    private void refreshTableOnly() {
+    private void reloadFilterOptions() {
+        String selectedMonth = (String) filterMonthCombo.getSelectedItem();
+        String selectedWallet = (String) filterWalletCombo.getSelectedItem();
+
+        suppressFilterEvents = true;
+        try {
+            filterMonthCombo.removeAllItems();
+            filterMonthCombo.addItem("Semua Bulan");
+            for (String month : service.getDistinctMonths()) {
+                if (month != null && !month.isBlank()) {
+                    filterMonthCombo.addItem(month);
+                }
+            }
+            restoreComboSelection(filterMonthCombo, selectedMonth, "Semua Bulan");
+
+            filterWalletCombo.removeAllItems();
+            filterWalletCombo.addItem("Semua Kantong");
+            for (String wallet : service.getDistinctWallets()) {
+                if (wallet != null && !wallet.isBlank()) {
+                    filterWalletCombo.addItem(wallet);
+                }
+            }
+            restoreComboSelection(filterWalletCombo, selectedWallet, "Semua Kantong");
+        } finally {
+            suppressFilterEvents = false;
+        }
+    }
+
+    private void restoreComboSelection(JComboBox<String> combo, String previousValue, String defaultValue) {
+        if (previousValue == null || previousValue.isBlank()) {
+            combo.setSelectedItem(defaultValue);
+            return;
+        }
+        for (int i = 0; i < combo.getItemCount(); i++) {
+            String item = combo.getItemAt(i);
+            if (previousValue.equalsIgnoreCase(item)) {
+                combo.setSelectedIndex(i);
+                return;
+            }
+        }
+        combo.setSelectedItem(defaultValue);
+    }
+
+    private void applyFiltersAndRefresh() {
         TransactionType selectedType = switch (filterTypeCombo.getSelectedIndex()) {
             case 1 -> TransactionType.PEMASUKAN;
             case 2 -> TransactionType.PENGELUARAN;
             default -> null;
         };
-        List<Transaction> filtered = service.filterTransactions(selectedType, searchField.getText());
+
+        String monthFilter = (String) filterMonthCombo.getSelectedItem();
+        String walletFilter = (String) filterWalletCombo.getSelectedItem();
+        String keyword = searchField.getText();
+
+        List<Transaction> filtered = service.filterTransactions(selectedType, keyword, monthFilter, walletFilter);
         tableModel.setTransactions(filtered);
+
+        FinancialSummary summary = service.calculateSummary(filtered);
+        incomeValueLabel.setText(formatRupiah(summary.totalIncome()));
+        expenseValueLabel.setText(formatRupiah(summary.totalExpense()));
+        balanceValueLabel.setText(formatRupiah(summary.balance()));
+
+        boolean hasSingleSelection = table.getSelectedRowCount() == 1 && table.getSelectedRow() != -1;
+        editButton.setEnabled(hasSingleSelection);
+        viewReceiptButton.setEnabled(hasSingleSelection);
     }
 
     private String formatRupiah(BigDecimal amount) {

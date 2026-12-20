@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class TransactionTableModel extends AbstractTableModel {
-    private final String[] columns = {"ID", "Tanggal", "Tipe", "Kategori", "Nominal", "Catatan"};
+    private final String[] columns = {"ID", "Tanggal", "Tipe", "Kategori", "Nominal", "Kantong", "Catatan", "Bukti"};
     private List<Transaction> data = new ArrayList<>();
     private final DecimalFormat currencyFormat;
 
@@ -62,9 +62,23 @@ public class TransactionTableModel extends AbstractTableModel {
             case 2 -> trx.getType().getLabel();
             case 3 -> trx.getCategory();
             case 4 -> formatRupiah(trx.getAmount());
-            case 5 -> trx.getNote();
+            case 5 -> normalizeWallet(trx.getWallet());
+            case 6 -> trx.getNote() == null ? "" : trx.getNote();
+            case 7 -> hasReceipt(trx) ? "Lihat" : "-";
             default -> "";
         };
+    }
+
+    private boolean hasReceipt(Transaction trx) {
+        String path = trx.getReceiptPath();
+        return path != null && !path.trim().isEmpty();
+    }
+
+    private String normalizeWallet(String wallet) {
+        if (wallet == null || wallet.trim().isEmpty()) {
+            return "Utama";
+        }
+        return wallet.trim();
     }
 
     private String formatRupiah(BigDecimal amount) {

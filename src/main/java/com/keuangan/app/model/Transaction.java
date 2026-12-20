@@ -10,21 +10,35 @@ public class Transaction {
     private String category;
     private BigDecimal amount;
     private String note;
+    private String wallet;
+    private String receiptPath;
 
     public Transaction() {
     }
 
     public Transaction(int id, LocalDate date, TransactionType type, String category, BigDecimal amount, String note) {
+        this(id, date, type, category, amount, note, "Utama", null);
+    }
+
+    public Transaction(LocalDate date, TransactionType type, String category, BigDecimal amount, String note) {
+        this(0, date, type, category, amount, note, "Utama", null);
+    }
+
+    public Transaction(int id, LocalDate date, TransactionType type, String category,
+                       BigDecimal amount, String note, String wallet, String receiptPath) {
         this.id = id;
         this.date = date;
         this.type = type;
         this.category = category;
         this.amount = amount;
         this.note = note;
+        this.wallet = wallet;
+        this.receiptPath = receiptPath;
     }
 
-    public Transaction(LocalDate date, TransactionType type, String category, BigDecimal amount, String note) {
-        this(0, date, type, category, amount, note);
+    public Transaction(LocalDate date, TransactionType type, String category,
+                       BigDecimal amount, String note, String wallet, String receiptPath) {
+        this(0, date, type, category, amount, note, wallet, receiptPath);
     }
 
     public int getId() {
@@ -73,5 +87,21 @@ public class Transaction {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public String getWallet() {
+        return wallet;
+    }
+
+    public void setWallet(String wallet) {
+        this.wallet = wallet;
+    }
+
+    public String getReceiptPath() {
+        return receiptPath;
+    }
+
+    public void setReceiptPath(String receiptPath) {
+        this.receiptPath = receiptPath;
     }
 }

@@ -3,3 +3,6 @@
 *.db-wal
 *.db-shm
 .opencode/
+receipts/
+dist-input/
+dist-app/
