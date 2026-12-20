@@ -6,3 +6,5 @@
 receipts/
 dist-input/
 dist-app/
+
+*.csv
